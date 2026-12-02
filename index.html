@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<title>Live Solar System</title>
+<meta name="description" content="An explorable 3D solar system synced to real time: real planet positions, Earth spinning live, the Moon's real phase, the ISS, space news, launches and tonight's sky.">
+<meta name="theme-color" content="#05060d">
+<meta property="og:title" content="Live Solar System">
+<meta property="og:description" content="The solar system exactly as it is right now. Explore it in 3D.">
+<meta property="og:image" content="preview.jpg">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='10' fill='%23ffc35a'/%3E%3Cellipse cx='32' cy='32' rx='28' ry='10' fill='none' stroke='%238fb4ff' stroke-width='3'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="scene"></canvas>
+<div id="labels"></div>
+
+<header id="top">
+  <div class="brand"><span class="dot"></span>Live Solar System</div>
+  <div id="clock"><span id="liveBadge" class="badge on">LIVE</span><span id="dateText">—</span></div>
+</header>
+
+<!-- Explore overlays -->
+<section id="explore" class="tabview active">
+  <div id="info" class="card">
+    <div class="info-head"><h2 id="infoName">Earth</h2><button id="aboutBtn" class="ghost small" aria-label="About">About</button></div>
+    <div class="info-grid">
+      <div><span class="k">From Sun</span><span id="infoSun" class="v">—</span></div>
+      <div><span class="k">From Earth</span><span id="infoEarth" class="v">—</span></div>
+      <div><span class="k">Orbit</span><span id="infoPeriod" class="v">—</span></div>
+    </div>
+    <p id="infoFact" class="fact"></p>
+    <p id="infoExtra" class="extra"></p>
+  </div>
+
+  <div id="controlsBar" class="card">
+    <div class="row">
+      <button id="liveBtn" class="pill on">LIVE</button>
+      <input id="speed" type="range" min="0" max="11" step="1" value="6" aria-label="Time speed">
+      <span id="speedText" class="speedtxt">1×</span>
+    </div>
+    <div class="row">
+      <input id="datePick" type="datetime-local" aria-label="Jump to date">
+      <button id="goDate" class="pill">Go</button>
+    </div>
+    <div class="row toggles">
+      <button id="scaleBtn" class="pill">Real scale</button>
+      <button id="lblBtn" class="pill on">Labels</button>
+      <button id="orbBtn" class="pill on">Orbits</button>
+      <span class="credit">by <a href="https://www.tiktok.com/@astrosyzygy" target="_blank" rel="noopener">@astrosyzygy</a></span>
+    </div>
+  </div>
+
+  <nav id="bodyBar"></nav>
+</section>
+
+<section id="news" class="tabview sheet"><h1>Space News</h1><div class="list" id="newsList"></div></section>
+<section id="launches" class="tabview sheet"><h1>Upcoming Launches</h1><div class="list" id="launchList"></div></section>
+<section id="sky" class="tabview sheet"><h1>Sky Tonight</h1><div id="skyLoc" class="muted"></div><div class="list" id="skyList"></div></section>
+<section id="apod" class="tabview sheet"><h1>Picture of the Day</h1><div id="apodBox"></div></section>
+<section id="watch" class="tabview sheet"><h1>Watch</h1>
+  <a class="follow" href="https://www.tiktok.com/@astrosyzygy" target="_blank" rel="noopener">Follow @astrosyzygy on TikTok</a>
+  <div id="watchList" class="list"></div>
+</section>
+
+<div id="about" class="modal" hidden>
+  <div class="card">
+    <h2>About</h2>
+    <p>Planet positions are computed live in your browser from NASA JPL's approximate Keplerian orbital elements (E.M. Standish, valid 1800–2050). The Moon uses a low-precision lunar theory (accurate to a fraction of a degree), and Earth's rotation uses Greenwich sidereal time, so the day/night line is where it really is right now.</p>
+    <p>"Viewable scale" squeezes distances and enlarges planets so you can see them. "Real scale" shows true sizes and distances (everything gets tiny).</p>
+    <p class="muted">Textures: Solar System Scope (solarsystemscope.com), CC BY 4.0, based on NASA imagery. Earth day map: NASA Blue Marble via the three.js examples. Data: Spaceflight News API, The Space Devs Launch Library 2, Where the ISS At?, NASA APOD API. 3D engine: three.js (MIT).</p>
+    <p class="muted">Background star map is decorative and not aligned to real star positions.</p>
+    <button id="aboutClose" class="pill on">Close</button>
+  </div>
+</div>
+
+<nav id="tabs">
+  <button data-tab="explore" class="on">Explore</button>
+  <button data-tab="news">News</button>
+  <button data-tab="launches">Launches</button>
+  <button data-tab="sky">Sky</button>
+  <button data-tab="apod">Pic</button>
+  <button data-tab="watch">Watch</button>
+</nav>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>
