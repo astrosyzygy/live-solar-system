@@ -1,5 +1,6 @@
 import * as S from './scene.js';
 import * as E from './ephem.js';
+import { initChat, openChat } from './chat.js';
 
 const $ = (id) => document.getElementById(id);
 const fmtKm = (au) => {
@@ -92,6 +93,7 @@ function openTab(name) {
   document.body.classList.toggle('panel', S.state.panelOpen);
   $('labels').style.visibility = S.state.panelOpen ? 'hidden' : '';
   if (!loaded[name] && LOADERS[name]) { loaded[name] = true; LOADERS[name](); }
+  if (name === 'chat') openChat();
   if (location.hash !== '#' + name) history.replaceState(null, '', name === 'explore' ? location.pathname : '#' + name);
 }
 document.querySelectorAll('#tabs button').forEach((b) => { b.onclick = () => openTab(b.dataset.tab); });
@@ -233,41 +235,6 @@ function renderSky(loc) {
     + '<div class="muted">Computed in your browser from the same orbit math as the 3D view. Directions are for a flat, open horizon.</div>';
 }
 
-// ---------- APOD ----------
-async function loadApod() {
-  const el = $('apodBox');
-  const today = new Date().toISOString().slice(0, 10);
-  const key = 'lss_apod_' + today;
-  let d = cacheAny(key);
-  if (!d) {
-    stateMsg(el, 'Loading today\'s picture…');
-    try {
-      const r = await fetchT('https://api.nasa.gov/planetary/apod?api_key=DEMO_KEY', 15000);
-      if (!r.ok) throw new Error(r.status);
-      d = await r.json(); if (!d.title) throw new Error('bad');
-      cacheSet(key, d);
-    } catch (e) {
-      // fallback: today's APOD entry as listed by Spaceflight News (image + link, no full text)
-      try {
-        const f = await (await fetchT('https://api.spaceflightnewsapi.net/v4/articles/?title_contains=APOD&limit=1&ordering=-published_at')).json();
-        const x = f.results && f.results[0];
-        if (x) {
-          el.innerHTML = `<div class="apod"><a href="${esc(x.url)}" target="_blank" rel="noopener"><img src="${esc(x.image_url)}" alt=""></a><h2>${esc(x.title.replace(/^APOD:\s*/, ''))}</h2><div class="meta">NASA's APOD feed is slow right now, so this is a short version.</div>
-            <p><a href="https://apod.nasa.gov/apod/astropix.html" target="_blank" rel="noopener">Read the full explanation on apod.nasa.gov</a></p></div>`;
-          return;
-        }
-      } catch (e2) {}
-      el.innerHTML = `<div class="state">NASA's picture feed isn't answering right now.<br><a class="pill on" style="display:inline-block;margin-top:10px;text-decoration:none" href="https://apod.nasa.gov/apod/astropix.html" target="_blank" rel="noopener">View on apod.nasa.gov</a><br><button class="pill" style="margin-top:10px">Try again</button></div>`;
-      el.querySelector('button').onclick = loadApod; return;
-    }
-  }
-  const media = d.media_type === 'image'
-    ? `<a href="${esc(d.hdurl || d.url)}" target="_blank" rel="noopener"><img src="${esc(d.url)}" alt="${esc(d.title)}"></a>`
-    : `<a class="item" href="${esc(d.url)}" target="_blank" rel="noopener">${d.thumbnail_url ? `<img src="${esc(d.thumbnail_url)}" alt="">` : ''}<div class="b"><h3>Today's APOD is a video, tap to watch</h3></div></a>`;
-  el.innerHTML = `<div class="apod">${media}<h2>${esc(d.title)}</h2><div class="meta">${esc(d.date)}${d.copyright ? ' · © ' + esc(d.copyright.trim()) : ' · NASA'}</div><p>${esc(d.explanation)}</p>
-    <a href="https://apod.nasa.gov/apod/astropix.html" target="_blank" rel="noopener">See it on apod.nasa.gov</a></div>`;
-}
-
 // ---------- Watch (TikTok official embeds, lazy) ----------
 async function loadWatch() {
   const el = $('watchList');
@@ -278,12 +245,13 @@ async function loadWatch() {
   } catch (e) { $('ttVideos').innerHTML = ''; }
 }
 
-const LOADERS = { news: loadNews, launches: loadLaunches, sky: loadSky, apod: loadApod, watch: loadWatch };
+const LOADERS = { news: loadNews, launches: loadLaunches, sky: loadSky, watch: loadWatch };
 
 // ---------- go ----------
 S.start();
 S.focusOn('earth');
 setLive(true);
 const h = location.hash.slice(1);
-openTab(LOADERS[h] ? h : 'explore');
+openTab(LOADERS[h] || h === 'chat' ? h : 'explore');
+try { initChat(); } catch (e) { console.warn('chat init failed', e); }
 window.__lss = { S, E, skyReport };

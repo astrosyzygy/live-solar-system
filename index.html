@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <title>Live Solar System</title>
-<meta name="description" content="An explorable 3D solar system synced to real time: real planet positions, Earth spinning live, the Moon's real phase, the ISS, space news, launches and tonight's sky.">
+<meta name="description" content="An explorable 3D solar system synced to real time: real planet positions, Earth spinning live, the Moon's real phase, the ISS, space news, launches and tonight's sky, plus live chat.">
 <meta name="theme-color" content="#05060d">
 <meta property="og:title" content="Live Solar System">
 <meta property="og:description" content="The solar system exactly as it is right now. Explore it in 3D.">
@@ -23,6 +23,7 @@
 
 <!-- Explore overlays -->
 <section id="explore" class="tabview active">
+  <div id="online"><i></i><span id="onlineN">0</span> online</div>
   <div id="info" class="card">
     <div class="info-head"><h2 id="infoName">Earth</h2><button id="aboutBtn" class="ghost small" aria-label="About">About</button></div>
     <div class="info-grid">
@@ -55,10 +56,17 @@
   <nav id="bodyBar"></nav>
 </section>
 
+<section id="chat" class="tabview sheet">
+  <div class="chatwrap">
+    <div class="chathead"><h1>Live Chat</h1><div class="chatme">You: <b id="chatName">—</b> <button id="chatRename" class="ghost small">Change name</button></div></div>
+    <div id="chatList" class="chatlist"><div class="state">Loading chat…</div></div>
+    <div class="chatbar"><input id="chatInput" type="text" maxlength="300" placeholder="Say something about space…" autocomplete="off" enterkeyhint="send"><button id="chatSend" class="pill on">Send</button></div>
+    <div id="chatHint" class="chathint"></div>
+  </div>
+</section>
 <section id="news" class="tabview sheet"><h1>Space News</h1><div class="list" id="newsList"></div></section>
 <section id="launches" class="tabview sheet"><h1>Upcoming Launches</h1><div class="list" id="launchList"></div></section>
 <section id="sky" class="tabview sheet"><h1>Sky Tonight</h1><div id="skyLoc" class="muted"></div><div class="list" id="skyList"></div></section>
-<section id="apod" class="tabview sheet"><h1>Picture of the Day</h1><div id="apodBox"></div></section>
 <section id="watch" class="tabview sheet"><h1>Watch</h1>
   <a class="follow" href="https://www.tiktok.com/@astrosyzygy" target="_blank" rel="noopener">Follow @astrosyzygy on TikTok</a>
   <div id="watchList" class="list"></div>
@@ -69,7 +77,7 @@
     <h2>About</h2>
     <p>Planet positions are computed live in your browser from NASA JPL's approximate Keplerian orbital elements (E.M. Standish, valid 1800–2050). The Moon uses a low-precision lunar theory (accurate to a fraction of a degree), and Earth's rotation uses Greenwich sidereal time, so the day/night line is where it really is right now.</p>
     <p>"Viewable scale" squeezes distances and enlarges planets so you can see them. "Real scale" shows true sizes and distances (everything gets tiny).</p>
-    <p class="muted">Textures: Solar System Scope (solarsystemscope.com), CC BY 4.0, based on NASA imagery. Earth day map: NASA Blue Marble via the three.js examples. Data: Spaceflight News API, The Space Devs Launch Library 2, Where the ISS At?, NASA APOD API. 3D engine: three.js (MIT).</p>
+    <p class="muted">Textures: Solar System Scope (solarsystemscope.com), CC BY 4.0, based on NASA imagery. Earth day map: NASA Blue Marble via the three.js examples. Data: Spaceflight News API, The Space Devs Launch Library 2, Where the ISS At?, Supabase (live chat). 3D engine: three.js (MIT).</p>
     <p class="muted">Background star map is decorative and not aligned to real star positions.</p>
     <button id="aboutClose" class="pill on">Close</button>
   </div>
@@ -77,10 +85,10 @@
 
 <nav id="tabs">
   <button data-tab="explore" class="on">Explore</button>
+  <button data-tab="chat">Chat</button>
   <button data-tab="news">News</button>
   <button data-tab="launches">Launches</button>
   <button data-tab="sky">Sky</button>
-  <button data-tab="apod">Pic</button>
   <button data-tab="watch">Watch</button>
 </nav>
 
