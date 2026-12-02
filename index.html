@@ -35,6 +35,14 @@
     <p id="infoExtra" class="extra"></p>
   </div>
 
+  <div id="objCard" class="card" hidden>
+    <div class="oc-head"><h3 id="objName">—</h3><button id="objClose" class="oc-x" aria-label="Close">×</button></div>
+    <ul id="objFacts" class="oc-facts"></ul>
+    <p id="objStatus" class="oc-status"></p>
+    <div class="oc-k">Upcoming</div>
+    <ul id="objEvents" class="oc-events"></ul>
+  </div>
+
   <div id="controlsBar" class="card">
     <div class="row">
       <button id="liveBtn" class="pill on">LIVE</button>
@@ -76,6 +84,8 @@
   <div class="card">
     <h2>About</h2>
     <p>Planet positions are computed live in your browser from NASA JPL's approximate Keplerian orbital elements (E.M. Standish, valid 1800–2050). The Moon uses a low-precision lunar theory (accurate to a fraction of a degree), and Earth's rotation uses Greenwich sidereal time, so the day/night line is where it really is right now.</p>
+    <p>Comets, interstellar objects (3I/ATLAS, 'Oumuamua, 2I/Borisov), dwarf planets and big asteroids use NASA JPL Small-Body Database orbits (fetched Dec 2026), propagated live in your browser. Jupiter's four big moons use real periods and positions; Titan is anchored to JPL Horizons and drifts a few degrees. The asteroid belt and Kuiper belt dots show where those belts are, not individual real asteroids.</p>
+    <p>Tap any object for quick facts and upcoming events. Events come from NASA, ESA, JPL, the US Naval Observatory, Japan's National Astronomical Observatory and the American Meteor Society, are stored with the site and disappear once they have passed. Moon phases are calculated (Meeus, accurate to a few minutes).</p>
     <p>"Viewable scale" squeezes distances and enlarges planets so you can see them. "Real scale" shows true sizes and distances (everything gets tiny).</p>
     <p class="muted">Textures: Solar System Scope (solarsystemscope.com), CC BY 4.0, based on NASA imagery. Earth day map: NASA Blue Marble via the three.js examples. Data: Spaceflight News API, The Space Devs Launch Library 2, Where the ISS At?, Supabase (live chat). 3D engine: three.js (MIT).</p>
     <p class="muted">Background star map is decorative and not aligned to real star positions.</p>

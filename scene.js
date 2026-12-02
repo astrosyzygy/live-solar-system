@@ -1,6 +1,7 @@
 import * as THREE from './three.module.js';
 import { OrbitControls } from './OrbitControls.js';
 import * as E from './ephem.js';
+import * as SB from './smallbodies.js';
 
 const D2R = Math.PI / 180;
 const TEX = '';
@@ -19,6 +20,10 @@ export const BODIES = {
   neptune: { name: 'Neptune', r: 24622, tex: '2k_neptune.jpg', color: 0x5b5ddf, period: '165 years', fact: 'Has the fastest winds in the solar system, over 2,000 km/h.' },
   pluto:   { name: 'Pluto', r: 1188.3, tex: null, color: 0xc9b29b, period: '248 years', fact: 'Dwarf planet with a giant heart-shaped icy plain called Tombaugh Regio.' },
 };
+// extra objects (v2): interstellar objects, comets, dwarf planets/asteroids, major moons
+for (const k of SB.SMALL_KEYS) { const b = SB.SMALL[k]; BODIES[k] = { name: b.name, r: b.km || 5, tex: null, color: b.color, period: b.period, fact: b.fact, type: b.type, cls: b.cls, small: true }; }
+for (const k of SB.MOON_KEYS) { const m = SB.MOONS[k]; BODIES[k] = { name: m.name, r: m.km, tex: null, color: m.color, period: m.period, fact: m.fact, type: 'Moon of ' + BODIES[m.parent].name, cls: 'moon', moonOf: m.parent }; }
+export const EXTRA = [...SB.SMALL_KEYS, ...SB.MOON_KEYS];
 const ORDER = ['sun', 'mercury', 'venus', 'earth', 'moon', 'mars', 'jupiter', 'saturn', 'uranus', 'neptune', 'pluto'];
 
 // ---------- state ----------
@@ -40,6 +45,9 @@ function bodyRadius(key) {
   if (state.realScale) return rk / E.AU_KM * REAL_AU;
   if (key === 'sun') return 3.2;
   if (key === 'moon') return 0.17;
+  const b = BODIES[key];
+  if (b.cls === 'inter' || b.cls === 'comet') return 0.12;
+  if (b.small) return Math.max(0.1, 0.55 * Math.pow(rk / 6371, 0.55));
   return 0.55 * Math.pow(rk / 6371, 0.55);
 }
 function moonOffset(vecAU) {
@@ -149,6 +157,65 @@ function makeBody(key) {
   meshes[key] = { group, tilt, spin, mesh, hit };
 }
 ORDER.forEach(makeBody);
+// extra objects: simple lit spheres + an always-visible screen-size dot
+function makeExtra(key) {
+  const b = BODIES[key];
+  const group = new THREE.Group(), tilt = new THREE.Group(), spin = new THREE.Group();
+  group.add(tilt); tilt.add(spin);
+  const glow = b.cls === 'inter' || b.cls === 'comet';
+  const mat = glow ? new THREE.MeshBasicMaterial({ color: b.color }) : new THREE.MeshStandardMaterial({ color: b.color, roughness: 1, metalness: 0 });
+  const mesh = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 12), mat);
+  mesh.userData.key = key; spin.add(mesh);
+  const dg = new THREE.BufferGeometry(); dg.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0], 3));
+  const dot = new THREE.Points(dg, new THREE.PointsMaterial({ color: b.color, size: glow ? 6 : 4, sizeAttenuation: false, transparent: true, opacity: 0.95, depthWrite: false }));
+  group.add(dot);
+  const hit = new THREE.Mesh(new THREE.SphereGeometry(1, 8, 6), new THREE.MeshBasicMaterial({ visible: false }));
+  hit.userData.key = key; group.add(hit); pickables.push(hit);
+  scene.add(group);
+  meshes[key] = { group, tilt, spin, mesh, hit, dot };
+}
+EXTRA.forEach(makeExtra);
+// Moon orbital planes: Galilean moons in the ecliptic plane; Titan in Saturn's equator (ring) plane
+const MOON_BASIS = {};
+for (const k of SB.MOON_KEYS) {
+  const par = SB.MOONS[k].parent;
+  if (par === 'saturn') {
+    const pole = E.poleEcl('saturn');
+    let N = [-pole[1], pole[0], 0]; const nl = Math.hypot(N[0], N[1]); N = [N[0] / nl, N[1] / nl, 0];
+    const Q = [pole[1] * N[2] - pole[2] * N[1], pole[2] * N[0] - pole[0] * N[2], pole[0] * N[1] - pole[1] * N[0]];
+    MOON_BASIS[k] = { N, Q, off: Math.atan2(N[1], N[0]) };
+  } else MOON_BASIS[k] = { N: [1, 0, 0], Q: [0, 1, 0], off: 0 };
+}
+function moonDistUnits(k) { // three units from parent centre
+  const m = SB.MOONS[k];
+  if (state.realScale) return m.a / E.AU_KM * REAL_AU;
+  const Rp = bodyRadius(m.parent);
+  if (m.parent === 'saturn') return Rp * 3.2;
+  return Rp * 1.6 * Math.sqrt(m.a / 421700);
+}
+function moonEcl(k, t) { // unit ecliptic direction of moon from parent
+  const b = MOON_BASIS[k], u = SB.moonAngle(k, t) - b.off, c = Math.cos(u), s = Math.sin(u);
+  return [c * b.N[0] + s * b.Q[0], c * b.N[1] + s * b.Q[1], c * b.N[2] + s * b.Q[2]];
+}
+// faint particle belts (decorative distribution; real AU ranges)
+const beltGroup = new THREE.Group(); scene.add(beltGroup);
+const BELTS = [
+  { n: 1400, a0: 2.1, a1: 3.3, inc: 10, color: 0xb8a990, opacity: 0.55, size: 1.6 },
+  { n: 2200, a0: 30, a1: 50, inc: 12, color: 0x8fa8c8, opacity: 0.45, size: 1.5 },
+];
+const beltSeeds = BELTS.map((B) => { const arr = []; for (let i = 0; i < B.n; i++) arr.push([B.a0 + (B.a1 - B.a0) * Math.pow(Math.random(), 0.8), Math.random() * Math.PI * 2, (Math.random() + Math.random() - 1) * B.inc * D2R]); return arr; });
+function buildBelts() {
+  beltGroup.clear();
+  BELTS.forEach((B, bi) => {
+    const pos = new Float32Array(B.n * 3);
+    beltSeeds[bi].forEach(([a, L, inc], i) => {
+      const v = mapVec([a * Math.cos(L) * Math.cos(inc), a * Math.sin(L) * Math.cos(inc), a * Math.sin(inc)]);
+      pos[i * 3] = v.x; pos[i * 3 + 1] = v.y; pos[i * 3 + 2] = v.z;
+    });
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    beltGroup.add(new THREE.Points(g, new THREE.PointsMaterial({ color: B.color, size: B.size, sizeAttenuation: false, transparent: true, opacity: B.opacity, depthWrite: false })));
+  });
+}
 meshes.earth.mesh.add(new THREE.Mesh(new THREE.SphereGeometry(1.02, 48, 24),
   new THREE.MeshBasicMaterial({ color: 0x5599ff, transparent: true, opacity: 0.08, side: THREE.BackSide })));
 
@@ -170,6 +237,7 @@ export function setISS(d) {
 // orbit lines
 const orbitGroup = new THREE.Group(); scene.add(orbitGroup);
 let moonOrbit;
+const moonCircles = [];
 function buildOrbits() {
   orbitGroup.clear();
   for (const k of E.PLANET_KEYS) {
@@ -184,16 +252,37 @@ function buildOrbits() {
   moonOrbit = new THREE.Line(new THREE.BufferGeometry().setFromPoints(mp), new THREE.LineBasicMaterial({ color: 0x777777, transparent: true, opacity: 0.35 }));
   moonOrbit.rotation.x = 5.145 * D2R;
   meshes.earth.group.add(moonOrbit);
-  for (const k of ORDER) { const s = bodyRadius(k); meshes[k].mesh.scale.setScalar(s); meshes[k].hit.scale.setScalar(Math.max(s * 1.8, state.realScale ? s * 3 : 0.9)); }
+  for (const k of SB.SMALL_KEYS) {
+    const b = SB.SMALL[k], inter = b.cls === 'inter';
+    const pts = SB.smallPath(k, inter ? 300 : 240).map(mapVec);
+    const g = new THREE.BufferGeometry().setFromPoints(pts);
+    const mat = inter ? new THREE.LineDashedMaterial({ color: b.color, dashSize: state.realScale ? 40 : 1.2, gapSize: state.realScale ? 25 : 0.7, transparent: true, opacity: 0.85 })
+      : new THREE.LineBasicMaterial({ color: b.color, transparent: true, opacity: b.cls === 'comet' ? 0.45 : 0.28 });
+    const line = new THREE.Line(g, mat); if (inter) line.computeLineDistances();
+    orbitGroup.add(line);
+  }
+  for (const c of moonCircles) c.parent && c.parent.remove(c);
+  moonCircles.length = 0;
+  for (const k of SB.MOON_KEYS) {
+    const r = moonDistUnits(k), pts = [], b = MOON_BASIS[k];
+    for (let i = 0; i <= 96; i++) { const u = i / 96 * Math.PI * 2, c = Math.cos(u), s = Math.sin(u);
+      const v = [c * b.N[0] + s * b.Q[0], c * b.N[1] + s * b.Q[1], c * b.N[2] + s * b.Q[2]];
+      pts.push(new THREE.Vector3(v[0] * r, v[2] * r, -v[1] * r)); }
+    const ln = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: 0x6f7a99, transparent: true, opacity: 0.3 }));
+    meshes[SB.MOONS[k].parent].group.add(ln); moonCircles.push(ln); ln.visible = state.orbits;
+  }
+  for (const k of EXTRA) { const s = bodyRadius(k); meshes[k].mesh.scale.setScalar(s); meshes[k].hit.scale.setScalar(state.realScale ? Math.max(s * 3, 0.02) : Math.max(s * 2.5, 0.6)); }
+  buildBelts();
+  for (const k of ORDER) { const s = bodyRadius(k), hf = (k === 'jupiter' || k === 'saturn') && !state.realScale ? 1.2 : 1.8; meshes[k].mesh.scale.setScalar(s); meshes[k].hit.scale.setScalar(Math.max(s * hf, state.realScale ? s * 3 : 0.9)); }
   orbitGroup.visible = state.orbits; moonOrbit.visible = state.orbits;
 }
 
 // labels
 const labelLayer = document.getElementById('labels');
 const labelEls = {};
-for (const k of [...ORDER, 'iss']) {
+for (const k of [...ORDER, ...EXTRA, 'iss']) {
   const el = document.createElement('button');
-  el.className = 'lbl'; el.textContent = k === 'iss' ? 'ISS' : BODIES[k].name;
+  el.className = 'lbl' + (BODIES[k] && BODIES[k].cls ? ' x-' + BODIES[k].cls : ''); el.textContent = k === 'iss' ? 'ISS' : BODIES[k].name;
   el.onclick = () => { if (k !== 'iss') focusOn(k); else focusOn('earth'); };
   labelLayer.appendChild(el); labelEls[k] = el;
 }
@@ -214,6 +303,19 @@ function updatePositions() {
   const m = E.moonGeo(t);
   meshes.moon.group.position.copy(meshes.earth.group.position).add(moonOffset(m.vec));
   live.moon = { distSun: Math.hypot(earthH[0] + m.vec[0], earthH[1] + m.vec[1], earthH[2] + m.vec[2]), distEarth: m.distKm / E.AU_KM };
+  // extra objects
+  for (const k of SB.SMALL_KEYS) {
+    const h = SB.smallHelio(k, t);
+    meshes[k].group.position.copy(mapVec(h));
+    live[k] = { distSun: Math.hypot(...h), distEarth: Math.hypot(h[0] - earthH[0], h[1] - earthH[1], h[2] - earthH[2]) };
+  }
+  for (const k of SB.MOON_KEYS) {
+    const par = SB.MOONS[k].parent, u = moonEcl(k, t), r = moonDistUnits(k);
+    meshes[k].group.position.copy(meshes[par].group.position).add(new THREE.Vector3(u[0] * r, u[2] * r, -u[1] * r));
+    const ph = E.helio(par, t), aAU = SB.MOONS[k].a / E.AU_KM;
+    const h = [ph[0] + u[0] * aAU, ph[1] + u[1] * aAU, ph[2] + u[2] * aAU];
+    live[k] = { distSun: Math.hypot(...h), distEarth: Math.hypot(h[0] - earthH[0], h[1] - earthH[1], h[2] - earthH[2]), distParent: SB.MOONS[k].a };
+  }
   // spins
   meshes.earth.spin.rotation.y = E.gmst(t) * D2R;
   const hoursJ2000 = (t - Date.UTC(2000, 0, 1, 12)) / 3600000;
@@ -238,7 +340,12 @@ export function focusOn(key) {
   state.focus = key;
   const target = meshes[key].group.getWorldPosition(new THREE.Vector3());
   const r = bodyRadius(key);
-  const dist = key === 'sun' ? r * 6 : Math.max(r * (key === 'saturn' ? 11 : 7), state.realScale ? r * 8 : 2.2);
+  const b = BODIES[key];
+  let dist = key === 'sun' ? r * 6 : Math.max(r * (key === 'saturn' ? 11 : 7), state.realScale ? r * 8 : 2.2);
+  if (!state.realScale && (key === 'jupiter' || key === 'saturn')) dist = r * 13; // room for the big moons
+  if (!state.realScale && b.moonOf) dist = 2.4;
+  if (!state.realScale && b.small) dist = b.cls === 'dwarf' ? 2.6 : 4;
+  if (state.realScale && (b.small || b.moonOf)) dist = Math.max(dist, 0.02);
   const dir = camera.position.clone().sub(controls.target).normalize();
   if (dir.lengthSq() < 0.5) dir.set(0, 0.4, 1).normalize();
   tween = { fromPos: camera.position.clone(), fromT: controls.target.clone(), key, dist, dir, t0: performance.now(), dur: 1400 };
@@ -276,7 +383,7 @@ export function setRealScale(on) {
   state.realScale = on; buildOrbits(); updatePositions(); if (state.iss) setISS(state.iss);
   lastFocusPos = null; focusOn(state.focus);
 }
-export function setOrbits(on) { state.orbits = on; orbitGroup.visible = on; if (moonOrbit) moonOrbit.visible = on; }
+export function setOrbits(on) { state.orbits = on; orbitGroup.visible = on; if (moonOrbit) moonOrbit.visible = on; moonCircles.forEach((c) => { c.visible = on; }); }
 export function setLabels(on) { state.labels = on; labelLayer.style.display = on ? '' : 'none'; }
 
 // labels projection
@@ -298,6 +405,13 @@ function updateLabels() {
   };
   const camEarth = camera.position.distanceTo(meshes.earth.group.position);
   for (const k of ORDER) place(k, meshes[k].mesh, !(k === 'moon' && camEarth > 40 && !state.realScale));
+  for (const k of EXTRA) {
+    const b = BODIES[k];
+    if (b.moonOf) { // only near the parent planet
+      const dp = camera.position.distanceTo(meshes[b.moonOf].group.position), lim = state.realScale ? moonDistUnits(k) * 12 : bodyRadius(b.moonOf) * 22;
+      place(k, meshes[k].mesh, dp < lim || state.focus === k);
+    } else place(k, meshes[k].mesh, true);
+  }
   place('iss', issDot, issMarker.visible && camEarth < (state.realScale ? 2 : 12));
 }
 

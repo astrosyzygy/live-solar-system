@@ -1,6 +1,8 @@
 import * as S from './scene.js';
 import * as E from './ephem.js';
+import { SMALL } from './smallbodies.js';
 import { initChat, openChat } from './chat.js';
+import { FACTS, STATUS, upcoming } from './objinfo.js';
 
 const $ = (id) => document.getElementById(id);
 const fmtKm = (au) => {
@@ -13,16 +15,69 @@ const fmtTime = (d, opts) => new Date(d).toLocaleString(undefined, opts || { wee
 
 // ---------- body bar + info ----------
 const bar = $('bodyBar');
-for (const k of S.ORDER) {
+let pickT = -1e9; // last real user pick (chip, label or tap on the 3D view)
+const addChip = (k) => {
   const b = document.createElement('button');
-  b.textContent = S.BODIES[k].name; b.dataset.k = k; b.onclick = () => S.focusOn(k);
+  b.textContent = S.BODIES[k].name; b.dataset.k = k; b.onclick = () => { pickT = performance.now(); S.focusOn(k); };
+  if (S.BODIES[k].cls) b.className = 'x-' + S.BODIES[k].cls;
   bar.appendChild(b);
-}
+};
+S.ORDER.forEach(addChip);
+const sep = document.createElement('span'); sep.className = 'chipsep'; sep.textContent = 'More'; bar.appendChild(sep);
+S.EXTRA.forEach(addChip);
 window.addEventListener('bodyfocus', (e) => {
   if (!e.detail) return;
   [...bar.children].forEach((b) => b.classList.toggle('on', b.dataset.k === e.detail));
+  const chip = bar.querySelector(`[data-k="${e.detail}"]`); if (chip && chip.scrollIntoView) chip.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' });
   updateInfo();
+  if (performance.now() - pickT < 800) { pickT = -1e9; openObjCard(e.detail); } // only on real taps, not on start-up / scale toggles
+  else if (!$('objCard').hidden) renderObjCard(e.detail);
 });
+// taps on the 3D view or on a label count as picks (capture phase runs before scene.js's own handler)
+window.addEventListener('pointerup', (e) => { const t = e.target; if (t && (t.id === 'scene' || (t.closest && t.closest('#labels')))) pickT = performance.now(); }, true);
+
+// ---------- tap popup card: quick facts + upcoming events ----------
+const objCard = $('objCard');
+function relTime(ms, now) {
+  const d = ms - now, h = d / 3600000, days = Math.round(d / 86400000);
+  if (d <= 0) return 'happening now';
+  if (h < 1) return 'in ' + Math.max(1, Math.round(d / 60000)) + ' min';
+  if (h < 36) return 'in ' + Math.round(h) + ' h';
+  if (days < 60) return 'in ' + days + ' days';
+  if (days < 730) return 'in ' + Math.round(days / 30.44) + ' months';
+  return 'in ' + Math.round(days / 365.25) + ' years';
+}
+function fmtEv(e, now) {
+  const yr = new Date(e.t).getUTCFullYear() !== new Date(now).getUTCFullYear() ? 'numeric' : undefined;
+  if (e.p === 'month') return new Date(e.t).toLocaleDateString(undefined, { month: 'short', year: 'numeric', timeZone: 'UTC' });
+  if (e.p === 'day') return new Date(e.t).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: yr, timeZone: 'UTC' });
+  let s = new Date(e.t).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: yr });
+  if (e.end && e.end - e.t > 86400000) return s + ' – ' + new Date(e.end).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+  return s + ', ' + new Date(e.t).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+}
+function renderObjCard(k) {
+  const b = S.BODIES[k]; if (!b) return;
+  const now = Date.now();
+  objCard.dataset.k = k;
+  $('objName').textContent = b.name;
+  $('objFacts').innerHTML = (FACTS[k] || []).map((f) => `<li>${esc(f)}</li>`).join('');
+  $('objStatus').textContent = STATUS[k] || '';
+  const ev = upcoming(k, now, 3);
+  $('objEvents').innerHTML = ev.length
+    ? ev.map((e) => `<li><span class="d">${esc(fmtEv(e, now))}</span><span class="t">${esc(e.title)}<span class="r">${esc(e.now ? 'happening now' : relTime(e.t, now))}</span></span></li>`).join('')
+    : '<li class="none">No dated events coming up.</li>';
+}
+function placeObjCard() {
+  const cb = $('controlsBar').getBoundingClientRect(), info = $('info').getBoundingClientRect();
+  if (!cb.height) return;
+  objCard.style.bottom = (window.innerHeight - cb.top + 8) + 'px';
+  objCard.style.maxHeight = Math.max(140, cb.top - 8 - (info.bottom + 8)) + 'px';
+}
+function openObjCard(k) { renderObjCard(k); objCard.hidden = false; placeObjCard(); }
+$('objClose').onclick = () => { objCard.hidden = true; };
+window.addEventListener('resize', () => { if (!objCard.hidden) placeObjCard(); });
+setInterval(() => { if (!objCard.hidden && !S.state.panelOpen) renderObjCard(objCard.dataset.k); }, 60000);
+
 function updateInfo() {
   const k = S.state.focus, b = S.BODIES[k], l = S.live[k];
   $('infoName').textContent = b.name;
@@ -33,6 +88,16 @@ function updateInfo() {
   let extra = '';
   if (k === 'moon') { const p = E.moonPhase(S.state.simMs); extra = `${p.name} · ${Math.round(p.illum * 100)}% lit`; }
   if (k === 'earth' && S.state.iss && S.state.live) extra = `ISS (yellow dot): ${S.state.iss.latitude.toFixed(1)}°, ${S.state.iss.longitude.toFixed(1)}° · ${Math.round(S.state.iss.altitude)} km up · ${Math.round(S.state.iss.velocity).toLocaleString()} km/h`;
+  if (b.type) {
+    extra = b.type;
+    const sb = SMALL[k];
+    if (sb && l) { // speed from the vis-viva equation
+      const rKm = l.distSun * E.AU_KM, aKm = sb.el.q / (1 - sb.el.e) * E.AU_KM;
+      const v = Math.sqrt(1.32712440018e11 * (2 / rKm - 1 / aKm));
+      extra += ` · moving ${v.toFixed(v < 10 ? 1 : 0)} km/s around the Sun`;
+    }
+    if (b.moonOf && l) extra += ` · ${Math.round(l.distParent).toLocaleString()} km from ${S.BODIES[b.moonOf].name}`;
+  }
   $('infoExtra').textContent = extra;
 }
 
