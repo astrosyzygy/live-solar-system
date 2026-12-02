@@ -14,8 +14,8 @@ header#top{position:fixed;top:0;left:0;right:0;z-index:5;display:flex;justify-co
 .tabview{display:none}.tabview.active{display:block}
 .card{background:var(--card);border:1px solid var(--line);border-radius:14px;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
 #info{position:fixed;z-index:4;left:10px;right:10px;top:calc(env(safe-area-inset-top) + 82px);padding:8px 12px;max-width:420px}
-#online{position:fixed;z-index:5;left:12px;top:calc(env(safe-area-inset-top) + 48px);display:none;align-items:center;gap:6px;padding:4px 11px;border-radius:999px;background:rgba(0,40,10,.55);border:1px solid #39ff14;color:#39ff14;font-weight:700;font-size:13px;text-shadow:0 0 8px rgba(57,255,20,.7)}
-#online.on{display:inline-flex}#online i{width:8px;height:8px;border-radius:50%;background:#39ff14;box-shadow:0 0 8px #39ff14}
+#online{position:fixed;z-index:5;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top) + 50px);display:none;align-items:center;gap:5px;padding:2px 8px;border-radius:999px;background:rgba(0,40,10,.55);border:1px solid #39ff14;color:#39ff14;font-weight:700;font-size:11px;white-space:nowrap;text-shadow:0 0 8px rgba(57,255,20,.7)}
+#online.on{display:inline-flex}#online i{width:6px;height:6px;border-radius:50%;background:#39ff14;box-shadow:0 0 8px #39ff14}
 .info-head{display:flex;justify-content:space-between;align-items:center}
 #info h2{margin:0;font-size:18px}
 .info-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:6px}
@@ -71,7 +71,7 @@ body.panel footer#credit{display:none}
 .modal .card{padding:16px;max-width:460px;max-height:85vh;overflow:auto}
 .modal p{font-size:13px;line-height:1.45}
 a{color:var(--acc)}
-@media (min-width:900px){#info{left:16px;top:96px}#online{left:18px;top:60px}#controlsBar{left:16px;right:auto;width:520px}}
+@media (min-width:900px){#info{left:16px;top:96px}#online{left:228px;transform:translateX(-50%);top:62px}#controlsBar{left:16px;right:auto;width:520px}}
 .toggles .pill{padding:5px 9px;font-size:11px}.credit{margin-left:auto;font-size:11px;color:var(--muted)}.credit a{color:var(--muted)}
 
 /* live chat */
